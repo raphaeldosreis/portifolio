@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Portifólio — Janelas Interativas</title>
+  <style>
+    :root {
+      --bg1:#0b1220; --bg2:#0f1b33; --glass:rgba(255,255,255,0.08);
+      --glass-strong:rgba(255,255,255,0.12);
+      --border:rgba(255,255,255,0.25); --txt:#e9eefc; --muted:#b7c0d9;
+      --accent:#7aa2ff; --accent-2:#ff6b6b; --accent-3:#37d67a;
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      color: var(--txt);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Ubuntu, Arial, sans-serif;
+      background: radial-gradient(1000px 700px at 15% 15%, #1a2a6c 0%, transparent 60%),
+                  radial-gradient(1000px 800px at 85% 85%, #b21f1f 0%, transparent 55%),
+                  linear-gradient(135deg, var(--bg1), var(--bg2));
+      overflow: hidden;
+    }
+
+    .dock {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: 16px; display: flex; gap: 10px; flex-wrap: wrap;
+      background: var(--glass); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 8px 10px; box-shadow: var(--shadow);
+      max-width: 92vw; z-index: 9999;
+    }
+    .dock button {
+      border: none; border-radius: 12px; padding: 8px 12px; cursor: pointer;
+      background: var(--glass-strong); color: var(--txt); font-weight: 600;
+      outline: none; transition: transform .15s ease, background .2s ease;
+    }
+    .dock button:hover { transform: translateY(-2px); }
+
+    .window {
+      position: absolute;
+      min-width: 260px; min-height: 180px; width: 360px; height: 260px;
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: 18px; box-shadow: var(--shadow);
+      overflow: hidden; backdrop-filter: blur(14px);
+      transition: transform .12s ease, box-shadow .12s ease;
+      display: none; /* Todas as janelas estão ocultas por padrão */
+      resize: both;
+    }
+    .window:hover { transform: scale(1.02); box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+    .window.maximized { inset: 12px 12px 72px 12px; width: auto !important; height: auto !important; }
+
+    .titlebar {
+      cursor: grab;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.06));
+      border-bottom: 1px solid var(--border);
+    }
+    .titlebar:active { cursor: grabbing; }
+
+    .traffic { display: flex; gap: 8px; margin-right: 6px; }
+    .dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.35);
+      cursor: pointer;
+    }
+    .dot.close { background: var(--accent-2); }
+    .dot.min { background: #f7c948; }
+    .dot.max { background: var(--accent-3); }
+
+    .title { font-weight: 700; letter-spacing: .2px; }
+    .title small { color: var(--muted); font-weight: 500; }
+
+    .content { padding: 14px 16px; height: calc(100% - 46px); overflow: auto; }
+    .card { background: rgba(255,255,255,.06); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .pill { display: inline-block; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--border); margin: 4px 6px 0 0; font-weight: 600; }
+
+    /* Estilo para a lista de projetos */
+    .project-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: left;
+    }
+    .project-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center; /* ALINHA VERTICALMENTE O CONTEÚDO E O BOTÃO */
+      padding: 12px;
+      background: rgba(255,255,255,0.02);
+      border-radius: 8px;
+    }
+    .project-list li h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+    .project-list li p {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .project-list a {
+      text-decoration: none;
+      color: var(--accent);
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    /* Estilo para o botão de "Conheça" */
+    .project-list .open-window {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      background-color: transparent;
+      color: var(--accent);
+      font-weight: bold;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .project-list .open-window:hover {
+      background-color: var(--accent);
+      color: var(--bg1);
+    }
+
+    /* Tela inicial */
+    .intro {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      text-align: center; z-index: 9000;
+      animation: fadeIn 1s ease-in-out;
+      width: 400px;
+    }
+    .intro h1 {
+      font-family: 'Brush Script MT', cursive; font-size: 64px; margin: 0;
+      white-space: nowrap; border-right: 2px solid var(--txt); width: fit-content;
+      margin: auto; overflow: hidden;
+      animation: typing 3s steps(20, end), blink .7s infinite;
+    }
+    .intro p {
+      margin-top: 12px; font-size: 18px; color: var(--muted);
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes typing { from { width: 0; } to { width: 100%; } }
+    @keyframes blink { 50% { border-color: transparent; } }
+  </style>
+</head>
+<body>
+
+  <!-- Tela inicial com a mensagem de boas-vindas -->
+  <div class="intro" id="intro">
+    <h1>Bem vindo</h1>
+    <p>Navegue pelas janelas abaixo para explorar meu portifólio de uma maneira única e interativa.</p>
+  </div>
+
+  <div id="dock" class="dock"></div>
+
+  <!-- Janelas do Portifolio (ocultas por padrão) -->
+  <div class="window" data-title="Quem sou" data-dockable="true" style="left:6vw; top:8vh;">
+    <div class="titlebar">
+      <div class="traffic">
+        <button class="dot close"></button>
+        <button class="dot min"></button>
+        <button class="dot max"></button>
+      </div>
+      <div class="title">Raphael Dos Reis <small>· Quem sou</small></div>
+    </div>
+    <div class="content">
+      <div class="card">
+        <p><strong>Apaixonado por tecnologia</strong>. Trabalhei profissionalmente, na maior parte da minha carreira, como designer, responsável pela criação e atendimento ao cliente por meio presencial e virtual. Busco uma nova oportunidade para adquirir experiências desafiadoras.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="window" data-title="Educação" data-dockable="true" style="left:45vw; top:10vh;">
+    <div class="titlebar">
+      <div class="traffic">
+        <button class="dot close"></button>
+        <button class="dot min"></button>
+        <button class="dot max"></button>
+      </div>
+      <div class="title">Educação</div>
+    </div>
+    <div class="content">
+      <p><strong> A vida</strong><br></p>
+      <p><strong> Botcamp Front-End - DIO</strong><br>2025</p>
+    </div>
+  </div>
+
+  <div class="window" data-title="Experiência" data-dockable="true" style="left:20vw; top:48vh;">
+    <div class="titlebar">
+      <div class="traffic">
+        <button class="dot close"></button>
+        <button class="dot min"></button>
+        <button class="dot max"></button>
+      </div>
+      <div class="title">Experiência</div>
+    </div>
+    <div class="content">
+      <div class="card">
+        <p><strong>Designer Gráfico</strong> · 2015–2021</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="window" data-title="Habilidades" data-dockable="true" style="left:60vw; top:46vh;">
+    <div class="titlebar">
+      <div class="traffic">
+        <button class="dot close"></button>
+        <button class="dot min"></button>
+        <button class="dot max"></button>
+      </div>
+      <div class="title">Habilidades</div>
+    </div>
+    <div class="content">
+      <span class="pill">HTML</span><span class="pill">CSS</span><span class="pill">JavaScript</span>
+    </div>
+  </div>
+
+  <div class="window" data-title="Idiomas" data-dockable="true" style="left:6vw; top:66vh;">
+    <div class="titlebar">
+      <div class="traffic">
+        <button class="dot close"></button>
+        <button class="dot min"></button>
+        <button class="dot max"></button>
+      </div>
+      <div class="title">Idiomas</div>
+    </div>
+    <div class="content">
+        <p><strong>Inglês</strong> - Iniciante</p>
+        <p><strong>Espanhol</strong> - basico</p>
+    </div>
+  </div>
+
+  <!-- Janela de Projetos, que agora funciona como um catálogo e é dockable -->
+  <div class="window" data-title="Projetos" data-dockable="true" id="projetos-window" style="width:700px; height:500px; left:20vw; top:15vh; max-width:90vw;">
+    <div class="titlebar">
+      <div class="traffic">
+        <button class="dot close"></button>
+        <button class="dot min"></button>
+        <button class="dot max"></button>
+      </div>
+      <div class="title">Projetos</div>
+    </div>
+    <div class="content">
+      <!-- Lista de Projetos -->
+      <ul class="project-list">
+        <li>
+          <div>
+            <h3>Classificador de Nível de Herói</h3>
+            <p>Classifique heróis com base em seu XP.</p>
+          </div>
+          <!-- O link agora abre uma janela completamente nova -->
+          <a href="#" class="open-window" data-target="classificador-heroi">Conheça</a>
+        </li>
+        <li>
+          <div>
+            <h3>Gerador de Frases Motivacionais</h3>
+            <p>Um gerador de frases inspiradoras com várias funcionalidades.</p>
+          </div>
+          <a href="#" class="open-window" data-target="gerador-frases">Conheça</a>
+        </li>
+        <li>
+          <div>
+            <h3>Em Breve</h3>
+            <p>Projeto em andamento...</p>
+          </div>
+          <a href="#" style="opacity: 0.5; pointer-events: none;">Conheça</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Janela do projeto Classificador de Nível de Herói (não é dockable) -->
+  <div class="window" data-title="Classificador de Nível de Herói" id="classificador-heroi" style="width:700px; height:500px; left:15vw; top:20vh; max-width:90vw;">
+    <div class="titlebar">
+      <div class="traffic">
+        <button class="dot close"></button>
+        <button class="dot min"></button>
+        <button class="dot max"></button>
+      </div>
+      <div class="title">Classificador de Nível de Herói</div>
+    </div>
+    <div class="content">
+      <iframe srcdoc='
+        <style>
+            :root{ --bg:#0f1724; --card:#0b1220; --accent:#7c3aed; --muted:#94a3b8; --glass: rgba(255,255,255,0.04); }
+            *{box-sizing:border-box}
+            body{ margin:0; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:linear-gradient(180deg,#071022 0%, #07102a 60%); color:#e6eef8; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+            .card{ width:100%; max-width:900px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:12px; padding:28px; box-shadow: 0 8px 30px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.03); display:grid; grid-template-columns:1fr 320px; gap:20px; }
+            h1{margin:0 0 8px;font-size:20px}
+            p.lead{margin:0 0 18px;color:var(--muted)}
+            label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+            input[type="text"], input[type="number"]{ width:100%; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:var(--glass); color:inherit; outline:none; font-size:14px; }
+            .controls{display:flex;gap:10px;margin-top:12px}
+            button{ padding:10px 14px; border-radius:10px; border:0; cursor:pointer; font-weight:600; background:linear-gradient(90deg,var(--accent), #4c1d95); color:white; box-shadow:0 6px 18px rgba(124,58,237,0.18); }
+            button.secondary{ background:transparent; border:1px solid rgba(255,255,255,0.04); color:var(--muted); font-weight:600; }
+            .result{ padding:16px; border-radius:10px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid rgba(255,255,255,0.02); height:100%; display:flex; flex-direction:column; gap:12px; }
+            .level-badge{ font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(255,255,255,0.03); font-size:12px; }
+            ul#listaHerois{ list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:6px; font-size:14px; }
+            footer{grid-column:1/-1;text-align:center;color:var(--muted);font-size:13px;margin-top:12px}
+            @media (max-width:820px){ .card{grid-template-columns:1fr; padding:20px} }
+        </style>
+        <main class="card" role="main">
+          <section>
+            <h1>Classificador de Nível de Herói</h1>
+            <p class="lead">Digite o nome do herói e a quantidade de XP — o sistema retorna o nível correspondente.</p>
+            <div>
+              <label for="nome">Nome do Herói</label>
+              <input id="nome" type="text" placeholder="Ex: Aragorn" />
+            </div>
+            <div style="margin-top:12px">
+              <label for="xp">XP (experiência)</label>
+              <input id="xp" type="number" placeholder="Ex: 8500" min="0" />
+            </div>
+            <div class="controls">
+              <button id="calcular">Classificar</button>
+              <button id="limpar" class="secondary" type="button">Limpar Lista</button>
+            </div>
+          </section>
+          <aside class="result" aria-live="polite">
+            <div class="meta">Heróis cadastrados</div>
+            <ul id="listaHerois">
+              <li>Nenhum herói ainda...</li>
+            </ul>
+          </aside>
+          <footer></footer>
+        </main>
+        <script>
+            const nomeEl = document.getElementById("nome");
+            const xpEl = document.getElementById("xp");
+            const btn = document.getElementById("calcular");
+            const limpar = document.getElementById("limpar");
+            const listaHerois = document.getElementById("listaHerois");
+
+            function classificarXP(xp){
+              xp = Number(xp) || 0;
+              if (xp <= 1000) return "Ferro";
+              if (xp <= 2000) return "Bronze";
+              if (xp <= 5000) return "Prata";
+              if (xp <= 7000) return "Ouro";
+              if (xp <= 8000) return "Platina";
+              if (xp <= 9000) return "Ascendente";
+              if (xp <= 10000) return "Imortal";
+              return "Radiante";
+            }
+
+            const herois = [];
+
+            btn.addEventListener("click", () => {
+              const nome = nomeEl.value.trim();
+              const xp = Number(xpEl.value.trim());
+              if (!nome) {
+                // Em vez de alert(), usa uma mensagem de console
+                console.log("Por favor, digite o nome do herói.");
+                return;
+              }
+              if (!Number.isFinite(xp) || xp < 0) {
+                // Em vez de alert(), usa uma mensagem de console
+                console.log("Por favor, digite um XP válido (número inteiro ≥ 0).");
+                return;
+              }
+              const nivel = classificarXP(xp);
+              herois.push({nome, xp, nivel});
+              atualizarLista();
+              nomeEl.value = "";
+              xpEl.value = "";
+              nomeEl.focus();
+            });
+
+            limpar.addEventListener("click", () => {
+              herois.length = 0;
+              atualizarLista();
+            });
+
+            function atualizarLista(){
+              listaHerois.innerHTML = "";
+              if (herois.length === 0){
+                listaHerois.innerHTML = "<li>Nenhum herói ainda...</li>";
+                return;
+              }
+              herois.forEach(h => {
+                const li = document.createElement("li");
+                li.innerHTML = `<strong>${h.nome}</strong> — XP: ${h.xp} <span class="level-badge">${h.nivel}</span>`;
+                listaHerois.appendChild(li);
+              });
+            }
+
+            atualizarLista();
+            
+            // Função para evitar alert() no iframe
+            function alert(message) {
+                console.log(message);
+            }
+        </script>
+      ' frameborder="0" style="width:100%; height:100%; border:none;"></iframe>
+    </div>
+  </div>
+
+  <!-- Janela do projeto Gerador de Frases Motivacionais (não é dockable) -->
+  <div class="window" data-title="Gerador de Frases Motivacionais" id="gerador-frases" style="width:700px; height:500px; left:25vw; top:20vh; max-width:90vw;">
+    <div class="titlebar">
+      <div class="traffic">
+        <button class="dot close"></button>
+        <button class="dot min"></button>
+        <button class="dot max"></button>
+      </div>
+      <div class="title">Gerador de Frases Motivacionais</div>
+    </div>
+    <div class="content" style="padding: 0; overflow: hidden;">
+      <iframe id="quotes-iframe" style="width:100%; height:100%; border:none;" srcdoc='
+        <!DOCTYPE html>
+        <html lang="pt-BR">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Criador de Frases Motivacionais</title>
+          <style>
+            :root {
+              --muted:#94a3b8;  
+            }
+            *{box-sizing:border-box}
+            body {
+              margin:0;  
+              font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;  
+              background:linear-gradient(270deg,#7c3aed,#4c1d95,#2563eb,#0ea5e9);
+              background-size:600% 600%;
+              animation: gradientShift 15s ease infinite;
+              color:#e6eef8;  
+              min-height:100vh;  
+              display:flex;  
+              align-items:center;  
+              justify-content:center;  
+              padding:24px;  
+            }
+            @keyframes gradientShift {
+              0%{background-position:0% 50%}
+              50%{background-position:100% 50%}
+              100%{background-position:0% 50%}
+            }
+            .card {
+              width:100%;  
+              max-width:700px;  
+              background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));  
+              border-radius:16px;  
+              padding:32px;  
+              box-shadow: 0 8px 30px rgba(2,6,23,0.6);  
+              border:1px solid rgba(255,255,255,0.05);  
+              display:flex;  
+              flex-direction:column;  
+              gap:20px;
+              text-align:center;
+            }
+            h1 {
+              margin:0;  
+              font-size:22px
+            }
+            p.frase {
+              margin:0;  
+              font-size:20px;  
+              font-weight:500;  
+              min-height:60px;
+              font-family:"Georgia", serif;
+              font-style:italic;
+            }
+            .controls {
+              display:flex;
+              gap:12px;
+              justify-content:center;
+              flex-wrap:wrap;
+            }
+            button {
+              padding:10px 14px;  
+              border-radius:10px;  
+              border:0;  
+              cursor:pointer;  
+              font-weight:600;  
+              background:linear-gradient(270deg,#7c3aed,#4c1d95,#2563eb,#0ea5e9);
+              background-size:600% 600%;
+              animation: gradientShift 15s ease infinite;
+              color:white;  
+              box-shadow:0 6px 18px rgba(0,0,0,0.3);  
+              transition:0.3s;
+            }
+            button:hover {
+              transform:scale(1.05);
+            }
+            footer {
+              text-align:center;
+              color:var(--muted);
+              font-size:13px;
+              margin-top:12px
+            }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <h1>Criador de Frases Motivacionais</h1>
+            <p class="frase" id="frase">Clique abaixo para gerar sua frase!</p>
+            <div class="controls">
+              <button onclick="gerarFrase()">Gerar Nova</button>
+              <button onclick="falarFrase()">Falar</button>
+              <button onclick="tweetarFrase()">Tweetar</button>
+            </div>
+          </div>
+
+          <script>
+            const frases = [
+              "Acredite em si mesmo e tudo será possível.",
+              "Grandes jornadas começam com pequenos passos.",
+              "Nunca desista dos seus sonhos.",
+              "Você é mais forte do que imagina.",
+              "Transforme obstáculos em oportunidades.",
+              "Cada dia é uma nova chance de recomeçar.",
+              "O sucesso é a soma de pequenos esforços diários.",
+              "Coragem é agir mesmo com medo.",
+              "A disciplina é o que transforma metas em conquistas.",
+              "O melhor ainda está por vir."
+            ];
+
+            function gerarFrase() {
+              const frase = frases[Math.floor(Math.random() * frases.length)];
+              document.getElementById("frase").textContent = `"${frase}"`;
+            }
+
+            function falarFrase() {
+              const frase = document.getElementById("frase").textContent;
+              if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(frase);
+                utterance.lang = 'pt-BR';
+                speechSynthesis.speak(utterance);
+              } else {
+                // Em vez de alert(), use console.log ou uma mensagem na tela
+                console.log("Seu navegador não suporta leitura de voz.");
+              }
+            }
+
+            function tweetarFrase() {
+              const frase = document.getElementById("frase").textContent;
+              const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(frase)}%20%23Motivação`;
+              window.open(url, "_blank");
+            }
+            
+            // Gerar uma frase inicial ao carregar
+            gerarFrase();
+          </script>
+        </body>
+        </html>
+      '></iframe>
+    </div>
+  </div>
+
+  <script>
+    // Variável para controlar o z-index das janelas, garantindo que a janela clicada vá para a frente
+    let z = 10;
+    const bringToFront = (el) => {
+      el.style.zIndex = ++z;
+    };
+
+    const dock = document.getElementById('dock');
+    const intro = document.getElementById('intro');
+
+    // Cria um botão no dock para uma janela
+    const createDockButton = (win) => {
+      const btn = document.createElement('button');
+      const title = win.dataset.title;
+      btn.textContent = title;
+      btn.addEventListener('click', () => {
+        win.style.display = 'block';
+        win.style.opacity = '1';
+        bringToFront(win);
+        btn.remove();
+        intro.style.display = 'none';
+      });
+      dock.appendChild(btn);
+    };
+
+    // Aplica a funcionalidade de drag-and-drop
+    const setupDraggableWindow = (win) => {
+      const titlebar = win.querySelector('.titlebar');
+      if (!titlebar) return;
+      let isDragging = false;
+      let offsetX, offsetY;
+
+      titlebar.addEventListener('mousedown', (e) => {
+        if (e.target.classList.contains('dot')) return;
+        isDragging = true;
+        bringToFront(win);
+        titlebar.style.cursor = 'grabbing';
+        const rect = win.getBoundingClientRect();
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+        win.classList.add('dragging');
+        win.style.transition = 'none';
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const newX = e.clientX - offsetX;
+        const newY = e.clientY - offsetY;
+        win.style.left = `${newX}px`;
+        win.style.top = `${newY}px`;
+      });
+
+      document.addEventListener('mouseup', () => {
+        isDragging = false;
+        titlebar.style.cursor = 'grab';
+        win.classList.remove('dragging');
+        win.style.transition = 'transform .12s ease, box-shadow .12s ease';
+      });
+    };
+
+    document.querySelectorAll('.window').forEach(win => {
+      const btnClose = win.querySelector('.dot.close');
+      const btnMin   = win.querySelector('.dot.min');
+      const btnMax   = win.querySelector('.dot.max');
+      const isDockable = win.dataset.dockable === 'true';
+
+      setupDraggableWindow(win);
+
+      if (btnClose) {
+        btnClose.addEventListener('click', () => {
+            win.style.display = 'none';
+            if (isDockable) {
+                createDockButton(win);
+            }
+        });
+      }
+
+      if (btnMin) {
+        btnMin.addEventListener('click', () => {
+            win.style.display = 'none';
+            if (isDockable) {
+                createDockButton(win);
+            }
+        });
+      }
+
+      if (btnMax) {
+        btnMax.addEventListener('click', () => {
+            if (win.classList.contains('maximized')) {
+                win.classList.remove('maximized');
+            } else {
+                win.classList.add('maximized');
+                bringToFront(win);
+            }
+        });
+      }
+
+      win.addEventListener('mousedown', () => bringToFront(win));
+    });
+
+    document.querySelectorAll('.open-window').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const targetId = btn.dataset.target;
+        const targetWin = document.getElementById(targetId);
+        if (targetWin) {
+          targetWin.style.display = 'block';
+          targetWin.style.opacity = '1';
+          bringToFront(targetWin);
+          intro.style.display = 'none';
+        }
+      });
+    });
+
+    document.querySelectorAll('.window[data-dockable="true"]').forEach(win => createDockButton(win));
+    
+  </script>
+</body>
+</html>
